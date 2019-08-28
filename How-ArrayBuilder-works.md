@@ -1,6 +1,6 @@
 There are essentially three parts: (1) array representations, (2) interpretations, and (3) the `ArrayBuilder`.
 
-## Array representations
+## 1. Array representations
 
 The array representations are a Numpy and Awkward-Array replacement, implementing only the numerical, contiguously-sliced, 1 and 2-dimensional arrays of Numpy and jagged arrays of Awkward-Array. To get Numpy's "view" capabilities (in which an array and a slice of that array share underlying data), we rely heavily on Java's [Buffer](https://docs.oracle.com/javase/8/docs/api/java/nio/Buffer.html) class, which has subclasses `ByteBuffer` (used for our `RawArray`) and specializations for each data type (integers and floating point numbers of various widths).
 
@@ -32,3 +32,23 @@ The value of `counts` is that a counts array can be filled in parallel: to fill 
 
 
 
+### Specific question: what is `JaggedArrayPrep.subarray` supposed to do?
+
+I wasn't sure, so I looked at `PrimitiveArray.subarray`, which are implemented. It looks like `array.subarray()` in Laurelin means what `array[0]` would mean in Numpy/Awkward: reduce an `N`-dimensional array to an `N-1`-dimensional array by taking the first element in the first dimension.
+
+I think this was a later addition because Spark's `ColumnVector` works in a surprising way: TTreeColumnVector [calls ArrayBuilder.getArray](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/spark_ttree/TTreeColumnVector.java#L114-L119) with knowledge of which `rowId` (i.e. entry number) that we want, so we view (i.e. `clip`) the `Array` starting at exactly the entry we want. So the view gives us `[what_we_want, other stuff...]` and we need to pick the zeroth element of that. Thus, `subarray` is a method whose purpose is to select the first element of a more-than-one dimensional array (either fixed-size 2-dimensional or jagged).
+
+With this interpretation, it looks like [JaggedArrayPrep.subarray](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/array/JaggedArrayPrep.java#L52-L55) should be
+
+```java
+@Override
+public Array subarray() {
+    return this.content.clip(this.offsets.get(0), this.offsets.get(1));
+}
+```
+
+after ensuring that `offsets` is not `null` (perhaps the [code that generates it](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/array/JaggedArrayPrep.java#L31-L41) should be moved out of `JaggedArrayPrep.clip` into a private method that both call.
+
+## 2. Interpretations
+
+## 3. ArrayBuilder
