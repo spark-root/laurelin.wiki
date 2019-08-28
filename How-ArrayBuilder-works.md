@@ -23,6 +23,12 @@ For jagged arrays, we do the same thing as Awkward-Array with one simplification
    * **content:** the concatenated nested lists with no demarcations between entries;
    * **offsets:** a 32-bit integer array of where each nested list starts and stops. This array always begins with `0` and has one more element than the number of entries. In Numpy's slice syntax, `offsets[:-1]` is an array of where each nested list starts (inclusive) and `offsets[1:]` is an array of where each nested list stops (exclusive), and there are exactly as many starts as number of entries, exactly as many stops as number of entries.
 
+The [JaggedArray](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/array/JaggedArray.java) class is dead code and should be deleted. The [JaggedArrayPrep](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/array/JaggedArrayPrep.java) is the real thing and should be renamed "`JaggedArray`". The difference is that `JaggedArrayPrep` has a [counts](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/array/JaggedArrayPrep.java#L11) attribute which, in uproot, is only used to _build_ the `JaggedArray`, but in Laurelin, it is a permanent member because the "finalization" stage (described below) has to happen later than it does in uproot.
+
+   * **counts:** a 32-bit integer array of the length of each nested list. It has the same number of elements as the number of entries. You could say that `counts` is a derivative of `offsets`: `counts = offsets[:-1] - offsets[1:]`.
+
+The value of `counts` is that a counts array can be filled in parallel: to fill entries `100:200`, one does not need to know the values of entries `0:100`. When baskets are read in parallel, they don't have to lock each other to fill the whole-branch array. The value of `offsets` is that the data structure is random-access.
+
 
 
 
