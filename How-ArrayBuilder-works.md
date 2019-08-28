@@ -52,4 +52,13 @@ after ensuring that `offsets` is not `null` (perhaps the [code that generates it
 
 ## 2. Interpretations
 
+Interpretations are both metadata for an `Array`, describing what would in Numpy be called its `dtype` and `shape`, and also a machine for converting bytes from ROOT TBaskets into an `Array`. The workflow for this machine is as follows:
+
+   1. An entry range for a TBranch is specified. We'll want an `Array` representing all the data from `entrystart` to `entrystop`, with no regard for which basket the data are in.
+   2. A specific `Interpretation` is given for the TBranch. This is determined by inspecting TBranch metadata, such as the `TLeaf`.
+   3. TBranch metadata doesn't specify the number of items (which we need to allocate the array), but it does specify the number of bytes and the number of entries, and for all the data types Laurelin supports, we can exactly infer the number of items by division: the builder calls [Interpretation.numitems](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/interpretation/Interpretation.java#L15). (There are other types, such as strings, for which a slight overestimate can be inferred; we've been lucky with the metadata ROOT gives us—it wasn't intended for conversion to preallocated arrays.)
+   4. If the entry range corresponds to no data, the `Interpretation` is used to produce an empty `Array`: the builder calls [Interpretation.empty](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/interpretation/Interpretation.java#L13).
+   5. 
+
+
 ## 3. ArrayBuilder
