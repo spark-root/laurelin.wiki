@@ -27,7 +27,7 @@ The [JaggedArray](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa
 
    * **counts:** a 32-bit integer array of the length of each nested list. It has the same number of elements as the number of entries. You could say that `counts` is a derivative of `offsets`: `counts = offsets[:-1] - offsets[1:]`.
 
-The value of `counts` is that a counts array can be filled in parallel: to fill entries `100:200`, one does not need to know the values of entries `0:100`. When baskets are read in parallel, they don't have to lock each other to fill the whole-branch array. The value of `offsets` is that the data structure is random-access.
+The value of `counts` is that a counts array can be filled in parallel: to fill entries `100:200`, one does not need to know the values of entries `0:100`. When baskets are read in parallel, they don't have to lock each other to fill the whole-branch array. The value of `offsets` is that the data structure is random-access. The `offsets` are only computed once: the first time an array is finalized (and [JaggedArrayPrep.clip](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/array/JaggedArrayPrep.java#L30-L46) is called), the `offsets` are filled.
 
 
 
