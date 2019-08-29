@@ -82,7 +82,19 @@ The `basketEntryOffsets` are a given; they come directly from the TBranch metada
 
 We don't need very much information from the TBasket's TKey, just [fKeylen, fLast, and fObjlen](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/array/ArrayBuilder.java#L17-L27). However, getting this information means seeking to a part of the disk that hasn't been touched (loaded into the OS's VM cache) yet, which is slow enough that you don't want to do it for all TBranches, all TBaskets in the whole file. You want to do it for only those TBranches and TBaskets that are explicitly requested, and we don't know which ones those are until we've inspected the `basketEntryOffsets`, so that's why `ArrayBuilder` requests them [through a callback](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/array/ArrayBuilder.java#L33-L48).
 
+If we're not going to be looking at any TBaskets at all, we [call Interpretation.empty()](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/array/ArrayBuilder.java#L94) and leave. Otherwise, we [call those callbacks](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/array/ArrayBuilder.java#L96-L99) so that we know all the `fKeylen`, `fLast`, and `fObjlen` values. The number of uncompressed bytes for the contents of a TBasket is `fLast - fKeylen`, [which is computed here](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/array/ArrayBuilder.java#L115). With this and the [also-known numentries](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/array/ArrayBuilder.java#L109), we can [ask the Interpretation for the number of items](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/array/ArrayBuilder.java#L116).
 
+If this is a numeric array, the `numitems` is the whole TBasket (i.e. equal to `fObjlen`). If it's a jagged array, the `numitems` corresponds to just the first part of the TBasket. The whole structure is as follows:
+
+```
+                                          4 bytes          4 bytes
+┌─────────┬────────────────────────────────┬───┬────────────┬───┐
+│ TKey    │ content                        │ X │ offsets    │ x │
+└─────────┴────────────────────────────────┴───┴────────────┴───┘
+          │←        fLast - fKeylen       →│                    │
+          │                                                     │
+          │←                       fObjlen                     →│
+```
 
 
 
