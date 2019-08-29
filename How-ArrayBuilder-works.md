@@ -116,6 +116,10 @@ Looking at this now, I see three suspicious uses of `i`, rather than `j`:
 
 These are highly suspicious indexes—I don't know how it could get this confused, considering that it was a point of focus during development. In fact, I halfway remember fixing these issues, but I'm only looking at the master branch right now and maybe those fixes haven't gone in. The distinction between `i` and `j` only doesn't matter if `entrystarts < len(first basket)`, such as `entrystarts == 0`. Could it be that this is true of all the tests?
 
+Getting back to the story, we have just [entered CallableFill.call](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/array/ArrayBuilder.java#L185-L186) in each task. We [set local_entrystart and local_entrystop](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/array/ArrayBuilder.java#L188-L200) as the entries of interest within this one TBasket. Unless this is the first or the last TBasket in the run, `local_entrystart == 0` and `local_entrystop == len(basket)`.
+
+Then, if the data are _NOT_ jagged, we [read all the bytes and interpret it with fromroot](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/array/ArrayBuilder.java#L208-L209). If the data _ARE_ jagged, we [read the content part and the offsets part](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/array/ArrayBuilder.java#L211-L216) separately, using the diagram above to determine the locations of the slices (i.e. avoiding the 4 bytes below and above the offsets). The whole basket is read (and decompressed), but the `Interpretation` only needs to process from `local_entrystart` to `local_entrystop`.
+
 
 
 
