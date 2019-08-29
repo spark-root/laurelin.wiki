@@ -68,6 +68,22 @@ This may sound like a complex process, but it provides all the hooks for any typ
 
 Furthermore, the process can be composed. The `AsJagged` interpretation [contains](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/interpretation/AsJagged.java#L17) its content's interpretation (for Laurelin, only `AsDtype`, but uproot shows how this can be generalized). Each of these stages, like [AsJagged.fromroot](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/interpretation/AsJagged.java#L59-L80), does what it needs to do and then calls its [content.fromroot](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/interpretation/AsJagged.java#L78), passing down the chain.
 
-The `Interpretation` framework has just enough complexity to permit that, significantly reducing the 
+The `Interpretation` framework has just enough complexity to permit that, significantly reducing the number of special cases that would otherwise have to be handled to cover all combinations of data types (in a columnar way).
 
 ## 3. ArrayBuilder
+
+Whereas an `Interpretation` has hooks that each perform one type-aware step, the `ArrayBuilder` controls the process in a type-unaware way.
+
+The `ArrayBuilder` probably shouldn't [live in the array subpackage](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/array/ArrayBuilder.java) because it isn't [an Array subclass](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/array/Array.java). It's conceptually closer to [the Interpretations](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/interpretation/Interpretation.java), but should probably be up in [the laurelin package](https://github.com/spark-root/laurelin/tree/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin).
+
+`ArrayBuilder` does most of its work in [its constructor](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/array/ArrayBuilder.java#L59-L142). By this point, we already know the `Interpretation` and `entrystart`/`entrystop` range, so there's no reason not to start reading. (If you want to delay reading, delay constructing the `ArrayBuilder`.)
+
+The `basketEntryOffsets` are a given; they come directly from the TBranch metadata. First, we [perform some sanity checks](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/array/ArrayBuilder.java#L62-L69), then use them to [determine the first and last TBasket](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/array/ArrayBuilder.java#L71-L85) touched by the `entrystart`/`entrystop`. Each of these TBaskets will launch a reading task.
+
+We don't need very much information from the TBasket's TKey, just [fKeylen, fLast, and fObjlen](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/array/ArrayBuilder.java#L17-L27). However, getting this information means seeking to a part of the disk that hasn't been touched (loaded into the OS's VM cache) yet, which is slow enough that you don't want to do it for all TBranches, all TBaskets in the whole file. You want to do it for only those TBranches and TBaskets that are explicitly requested, and we don't know which ones those are until we've inspected the `basketEntryOffsets`, so that's why `ArrayBuilder` requests them [through a callback](https://github.com/spark-root/laurelin/blob/22cd29bbfddab31afa2fadfe3408463bb1eb4c11/src/main/java/edu/vanderbilt/accre/laurelin/array/ArrayBuilder.java#L33-L48).
+
+
+
+
+
+
